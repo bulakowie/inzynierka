@@ -182,7 +182,13 @@ dataCollector.addRenderData(1, textureX, textureY,textureX +  1/16f, textureY  +
         }
         return ret;
     }
-
+    public void showMenu(string text, int selected, int count)
+    {
+        g = text;                    // tekst menu zamiast tekstu obiektu
+        line_numbers = count;        // ile jest linii "do wyboru" (dla strzalek)
+        line_interest = selected + 1; // +1 bo linia 0 to naglowek; LetterToSpriteCoords rysuje tam kursor
+        currentObject = -1;
+    }
     public void writingObjectData(int ret2)
     {
         if (ret2 == currentObject) return;

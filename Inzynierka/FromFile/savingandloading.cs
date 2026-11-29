@@ -14,15 +14,17 @@ namespace ElectricData
 {
     public static class SavingAndLoading
 {
+    public static SaveMenu menu = new SaveMenu();
+
     public static int sorter(int l)
         {
             switch (l)
             {
                             case 7:
-                            Save();
+                            menu.Open(true);  
                             break;
                             case 8:
-                            Load();
+                            menu.Open(false);
                             break;
                             case 9:
                             return 5;
@@ -30,12 +32,34 @@ namespace ElectricData
             };
             return -1;
         }
-    static void Save()
+    static string folder()
+    {
+        string dir = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "ElectricSaves");
+        Directory.CreateDirectory(dir);
+        return dir;
+    }
+
+    // pelna sciezka do pliku o danej nazwie
+    static string PathFor(string nazwa)
+    {
+        return Path.Combine(folder(), nazwa + ".txt");
+    }
+
+    // lista nazw plikow (bez folderu i bez .txt)
+    public static List<string> ListSaves()
+    {
+        List<string> wynik = new List<string>();
+        string[] pliki = Directory.GetFiles(folder(), "*.txt");
+        for (int i = 0; i < pliki.Length; i++)
+            wynik.Add(Path.GetFileNameWithoutExtension(pliki[i]));
+        wynik.Sort();
+        return wynik;
+    }
+    public static void Save(string nazwa)
     {
         ObjectList obj = ObjectList.getInstance();
         ConnectionList con = ConnectionList.getInstance();
-        string s = "pliczek.txt";
-        string path = s;
         string h = "";
         h+= "OBJECTS START\n";
         for (int i =0; i< obj.getLenght(); i++)
@@ -59,11 +83,8 @@ namespace ElectricData
                 h += g.firstObject + "-" + g.secondObject + "-" + g.isFirstObjectLeft + "-" + g.isSecondObjectLeft + "\n";
             }
         h+= "CONNECTIONS STOP\n";
-  
-        string sciezka = Path.Combine(
-    Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),path);
 
-    File.WriteAllText(sciezka, h);
+        File.WriteAllText(PathFor(nazwa), h);
     }
     public static ElectricObject CreateObject(
     string nazwa,
@@ -84,14 +105,13 @@ namespace ElectricData
         return null;
     }
     }
-     static void Load()
+    public static void Load(string nazwa)
     {
          ObjectList obj = ObjectList.getInstance();
         ConnectionList con = ConnectionList.getInstance();
         string tryb = "";
-        string sciezka = Path.Combine(
-    Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
-    "pliczek.txt");
+        string sciezka = PathFor(nazwa);
+        if (!File.Exists(sciezka)) return;   // nowe: zabezpieczenie gdy pliku nie ma
         string[] linie = File.ReadAllLines(sciezka);
         ElectricObject a;
         Wire b;
@@ -113,7 +133,7 @@ namespace ElectricData
                             a = CreateObject(dane[0],float.Parse(dane[1]), float.Parse(dane[2]), wartosci);
                             obj.professionalAddObject(a);
                         }
-                  break;  
+                  break;
 
 
                   case "CONNECTIONS":
@@ -123,7 +143,7 @@ namespace ElectricData
                                 b = new Wire(int.Parse(dane[0]), int.Parse(dane[1]), bool.Parse(dane[2]), bool.Parse(dane[3]));
                             con.professionalAddObject(b);
                             }
-                           
+
                         }
                   break;
     };
@@ -131,5 +151,60 @@ namespace ElectricData
     }
 
     }
+}
+
+// NOWA KLASA: lista plikow z kursorem. Nic nie rysuje, tylko trzyma stan.
+public class SaveMenu
+{
+    public bool Active = false;     // czy menu jest teraz otwarte
+    bool saving = false;            // true = zapisujemy, false = wczytujemy
+    int index = 0;                  // ktora pozycja jest zaznaczona (od 0)
+    List<string> items = new List<string>();
+
+    public void Open(bool forSaving)
+    {
+        saving = forSaving;
+        items = SavingAndLoading.ListSaves();
+        if (saving) items.Insert(0, "<NOWY ZAPIS>");
+        index = 0;
+        Active = items.Count > 0;
+    }
+    public void Close()
+    {
+        Active = false;
+    }
+
+    public void Move(int delta)
+    {
+        if (!Active) return;
+        index += delta;
+        if (index < 0) index = 0;
+        if (index > items.Count - 1) index = items.Count - 1;
+    }
+
+    public void Confirm()
+    {
+        if (!Active) return;
+        if (saving)
+        {
+            string nazwa;
+            if (index == 0) nazwa = "zapis_0";
+            else nazwa = items[index];
+            SavingAndLoading.Save(nazwa);
+        }
+        else SavingAndLoading.Load(items[index]);
+        Active = false;
+    }
+
+    public string GetText()
+    {
+        string h = "WYBIERZ PLIK\n";
+        for (int i = 0; i < items.Count; i++)
+            h += items[i] + "\n";
+        return h;
+    }
+
+    public int Selected() { return index; }
+    public int Count() { return items.Count; }
 }
 }

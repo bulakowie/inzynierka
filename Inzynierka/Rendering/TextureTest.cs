@@ -40,7 +40,7 @@ namespace Render
 
         protected AnimationList animations;
         protected MainRenderer mainRenderer = new MainRenderer();
-
+        bool menuWasActive = false;
         protected TextManager textManager = new TextManager();
         protected UIList uis;
 
@@ -237,10 +237,31 @@ namespace Render
            
             RenderDataCollector renderDataCollector = new RenderDataCollector();
             
-            textManager.writingObjectData(ret2);
-            if (1 == textManager.react(readSymbolKeyboard(keyboard),ret2)) ret2 = -1;
-            if (_inputText.Length >0) textManager.receiveInputText(_inputText);
-            _inputText.Clear();
+            var menu = SavingAndLoading.menu;
+
+if (menu.Active)
+{
+    // IsKeyPressed = tylko w klatce wciśnięcia, więc jedno wciśnięcie = jeden ruch
+    if (keyboard.IsKeyPressed(Keys.Down)) menu.Move(1);
+    if (keyboard.IsKeyPressed(Keys.Up)) menu.Move(-1);
+    if (keyboard.IsKeyPressed(Keys.Escape)) menu.Close();
+    else if (keyboard.IsKeyPressed(Keys.Enter)) menu.Confirm();
+}
+
+if (menu.Active)
+{
+    // menu otwarte: TextManager pokazuje listę plików
+    textManager.showMenu(menu.GetText(), menu.Selected(), menu.Count());
+}
+else
+{
+    if (menuWasActive) textManager.showMenu("", 0, 0);   // menu właśnie się zamknęło: wyczyść tekst
+    textManager.writingObjectData(ret2);
+    if (1 == textManager.react(readSymbolKeyboard(keyboard), ret2)) ret2 = -1;
+    if (_inputText.Length > 0) textManager.receiveInputText(_inputText);
+}
+_inputText.Clear();
+menuWasActive = menu.Active;
                        
             objects.renderVertices(renderDataCollector);
             connections.renderVertices(renderDataCollector);
