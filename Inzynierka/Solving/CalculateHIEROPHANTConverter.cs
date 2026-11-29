@@ -21,7 +21,6 @@ namespace Calculations
         public double CollectiveResistance = 0;
         public List<WireParts> wireParts; //wszystkie branche podlaczone do punktow
         public List<NodeEquations> NodesCurrentsEquations = new List<NodeEquations>();
-
         public List<EyesEquations> EyesCurrentsEquations = new List<EyesEquations>();
         public Hierophant()
         {

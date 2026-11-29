@@ -119,7 +119,6 @@ namespace ElectricData
         public float X { get; set; }
         public float Y { get; set; }
         public bool isNull {get; set;}
-
         public float imageLink{ get; set; }
     }
 
