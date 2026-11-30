@@ -162,7 +162,7 @@ namespace Calculations
             const double EPS = 1e-9;
             var d = new Dictionary<string, double>();
             foreach (var t in r.values)
-                d[t.Item2] = d.GetValueOrDefault(t.Item2) + t.Item1;   // sumuje ewentualne podwójne wpisy (np. "1")
+                d[t.Item2] = d.GetValueOrDefault(t.Item2) + t.Item1;
             foreach (var k in d.Where(kv => Math.Abs(kv.Value) <= EPS).Select(kv => kv.Key).ToList())
                 d.Remove(k);
             return d;
@@ -373,25 +373,28 @@ namespace Calculations
         {
             removeRepeatsFromCurrentRelations();
             int ret = 0;
+            int prev = -1;
             while (true)
             {
                 CreateXEqualsSomethingFormulasWrapper();
                 removeRepeatsFromCurrentRelations();
+                if (CheckIfSolvable() != -1) break;   
                 //Przekształcenie: odnajdujemy równanie x + y + z = 0 gdzie mamy już przekształcone z innego źródła x = y + z, co daje nam y + z = 0, zmienjszajac liczbe zmiennych
 
                 CreateShorteningFormulasWrapper();
                 removeRepeatsFromCurrentRelations();
+                if (CheckIfSolvable() != -1) break;   
 
                 //Dodanie stronami: odnajdujemy równanie x + y = 0 oraz inne rownanie x + y =0, które jesteśmy w stanie dodać by otrzymać x = coś
                 CreateAddTwoFormulasWrapper();
                 removeRepeatsFromCurrentRelations();
+                if (CheckIfSolvable() != -1) break;   
 
                 PrintRelations(globalSolvingList);
-                ret = CheckIfSolvable();
-                if (CheckIfSolvable() != -1) break;
-            }
-
-            return false;
+                    if (CheckIfSolvable() != -1) break;   
+                }
+            
+return false;
         }
 
         public int CheckIfSolvable()
@@ -402,7 +405,7 @@ namespace Calculations
                 {
                     SolvingProblemElement element = globalSolvingList[i];
                     Console.WriteLine($"Main value: {element.mainValue}");
-
+                    
                     Console.WriteLine("Values:");
 
                     if (element.values != null)
@@ -410,7 +413,7 @@ namespace Calculations
                         foreach (var value in element.values)
                         {
                             Console.WriteLine($"{value.Item1} : {value.Item2}");
-                        }
+                        } 
                     }
                     for (int k=0; k<element.wzory.Count; k++)
 
@@ -441,6 +444,7 @@ namespace Calculations
                         }
                         if (OhmRightCalculations()) progress ++;
                     }
+                    writingSolutionToFile.writeCurrentSolution(element);
                     return i;
                 }
                 
@@ -713,11 +717,16 @@ namespace Calculations
                 }
             }
             if (newElement.containedKeys.Count == 0) return;
-            if (newElement.containedKeys.Count > maxContainedKeys) return;
-            if (!globalXEqualsDictionary.ContainsKey(newElement.mainValue)) globalXEqualsDictionary[newElement.mainValue] = new List<SolvingProblemElement>();
-            Step step = new Step("Wyciagniecie X", a, null, newElement.values);
-            newElement.wzory.Add(step);
-            globalXEqualsDictionary[newElement.mainValue].Add(newElement);
+if (newElement.containedKeys.Count > maxContainedKeys) return;
+
+Step step = new Step("Wyciagniecie X", a, null, newElement.values);
+newElement.wzory.Add(step);
+
+if (XFormulaExists(newElement)) return;   // <- nowa linia
+
+if (!globalXEqualsDictionary.ContainsKey(newElement.mainValue))
+    globalXEqualsDictionary[newElement.mainValue] = new List<SolvingProblemElement>();
+globalXEqualsDictionary[newElement.mainValue].Add(newElement);
             
         }
 
@@ -1085,9 +1094,36 @@ newElement.wzory.Add(step);
                 if (a > maxContainedKeys) maxContainedKeys = a;
 
             }
-            maxContainedKeys += 1;
+           // maxContainedKeys += 1;
             return;
         }
+        private bool XFormulaExists(SolvingProblemElement candidate)
+{
+    if (!globalXEqualsDictionary.TryGetValue(candidate.mainValue, out var list))
+        return false;
+
+    const double EPS = 1e-9;
+    var d1 = Canon(candidate);
+
+    foreach (var existing in list)
+    {
+        var d2 = Canon(existing);
+        if (d1.Count != d2.Count) continue;
+
+        bool same = true;
+        foreach (var kv in d1)
+        {
+            if (!d2.TryGetValue(kv.Key, out double v2) ||
+                Math.Abs(kv.Value - v2) > EPS * Math.Max(1.0, Math.Abs(kv.Value)))
+            {
+                same = false;
+                break;
+            }
+        }
+        if (same) return true;
+    }
+    return false;
+}
         public static void PrintRelations(List<SolvingProblemElement> relations)
         {
             foreach (var relation in relations)

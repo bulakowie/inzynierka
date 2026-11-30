@@ -280,11 +280,13 @@ namespace Calculations
                 return;
             }
             double TotalVoltage = 0;
+            double mainWireCurrent = 0;
             int mainWire = -1;
             for (int i=0; i<h.wireParts. Count; i++) 
             {
                 if (h.wireParts[i].collectiveVoltage > 0 || h.wireParts[i].collectiveCurrent > 0) mainWire = i;
                 TotalVoltage += h.wireParts[i].collectiveVoltage;
+                mainWireCurrent +=   h.wireParts[i].collectiveCurrent;
             }
             if (mainWire<0) return;
 

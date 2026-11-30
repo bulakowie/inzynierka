@@ -153,7 +153,6 @@ namespace ElectricData
     }
 }
 
-// NOWA KLASA: lista plikow z kursorem. Nic nie rysuje, tylko trzyma stan.
 public class SaveMenu
 {
     public bool Active = false;     // czy menu jest teraz otwarte
