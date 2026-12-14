@@ -11,7 +11,12 @@ namespace ElectricData
    {
             Resistance,
             Voltage,
-            Current
+            Current,
+            Inductance,
+            Capacity,
+            diodeValue,
+            isOpen
+
     } 
     public abstract class UIElement
     {
@@ -162,27 +167,155 @@ namespace ElectricData
             objectValues_list = g;
         }
     }
-     public class ACSource : ElectricObject
+     public class CurrentSourceDC : ElectricObject
     {
-        public double voltage { get; set; }
-        public ACSource (float x, float y)
+        public double current { get; set; }
+        public CurrentSourceDC (float x, float y)
         {
-            objectName = "ACSource";
+            objectName = "CurrentSourceDC";
             X = x;
             Y = y;
             imageLink = 94;
             objectValues_list = new List<Tuple<objectValues, double>>();
             objectValues_list.Add(new Tuple<objectValues, double>(objectValues.Current,0));
         }
-        public ACSource (float x, float y, List<Tuple<objectValues, double>> g)
+        public CurrentSourceDC (float x, float y, List<Tuple<objectValues, double>> g)
         {
-            objectName = "ACSource";
+            objectName = "CurrentSourceDC";
             X = x;
             Y = y;
             imageLink = 94;
             objectValues_list = g;
         }
     }
+     public class CurrentSourceAC : ElectricObject
+    {
+        public double current { get; set; }
+        public CurrentSourceAC (float x, float y)
+        {
+            objectName = "CurrentSourceAC";
+            X = x;
+            Y = y;
+            imageLink = 94;
+            objectValues_list = new List<Tuple<objectValues, double>>();
+            objectValues_list.Add(new Tuple<objectValues, double>(objectValues.Current,0));
+        }
+        public CurrentSourceAC (float x, float y, List<Tuple<objectValues, double>> g)
+        {
+            objectName = "CurrentSourceAC";
+            X = x;
+            Y = y;
+            imageLink = 94;
+            objectValues_list = g;
+        }
+    }
+     public class Coil : ElectricObject
+    {
+        public double inductance { get; set; }
+        public Coil (float x, float y)
+        {
+            objectName = "Coil";
+            X = x;
+            Y = y;
+            imageLink = 93;
+            objectValues_list = new List<Tuple<objectValues, double>>();
+            objectValues_list.Add(new Tuple<objectValues, double>(objectValues.Inductance,0));
+        }
+        public Coil (float x, float y, List<Tuple<objectValues, double>> g)
+        {
+            objectName = "Coil";
+            X = x;
+            Y = y;
+            imageLink = 93;
+            objectValues_list = g;
+        }
+    }
+     public class Capacitor : ElectricObject
+    {
+        public double Capacity { get; set; }
+        public Capacitor (float x, float y)
+        {
+            objectName = "Capacitor";
+            X = x;
+            Y = y;
+            imageLink = 91;
+            objectValues_list = new List<Tuple<objectValues, double>>();
+            objectValues_list.Add(new Tuple<objectValues, double>(objectValues.Capacity,0));
+        }
+        public Capacitor (float x, float y, List<Tuple<objectValues, double>> g)
+        {
+            objectName = "Capacitor";
+            X = x;
+            Y = y;
+            imageLink = 91;
+            objectValues_list = g;
+        }
+    }
+     public class ACSource : ElectricObject
+    {
+        public double Capacity { get; set; }
+        public ACSource (float x, float y)
+        {
+            objectName = "ACSource";
+            X = x;
+            Y = y;
+            imageLink = 80;
+            objectValues_list = new List<Tuple<objectValues, double>>();
+            objectValues_list.Add(new Tuple<objectValues, double>(objectValues.Voltage,0));
+        }
+        public ACSource (float x, float y, List<Tuple<objectValues, double>> g)
+        {
+            objectName = "ACSource";
+            X = x;
+            Y = y;
+            imageLink = 80;
+            objectValues_list = g;
+        }
+    }
+     public class Diode : ElectricObject
+    {
+        public double diodeValue { get; set; }
+        public Diode (float x, float y)
+        {
+            objectName = "Diode";
+            X = x;
+            Y = y;
+            imageLink = 95;
+            objectValues_list = new List<Tuple<objectValues, double>>();
+            objectValues_list.Add(new Tuple<objectValues, double>(objectValues.diodeValue,0));
+        }
+        public Diode (float x, float y, List<Tuple<objectValues, double>> g)
+        {
+            objectName = "Diode";
+            X = x;
+            Y = y;
+            imageLink = 95;
+            objectValues_list = g;
+        }
+    }
+    
+    public class Switch : ElectricObject
+    {
+        public double isOpen { get; set; }
+        public Switch (float x, float y)
+        {
+            objectName = "Switch";
+            X = x;
+            Y = y;
+            imageLink = 95;
+            objectValues_list = new List<Tuple<objectValues, double>>();
+            objectValues_list.Add(new Tuple<objectValues, double>(objectValues.isOpen,1));
+        }
+        public Switch (float x, float y, List<Tuple<objectValues, double>> g)
+        {
+            objectName = "Switch";
+            X = x;
+            Y = y;
+            imageLink = 95;
+            objectValues_list = g;
+        }
+    }
+
     public class Node : ElectricObject
     {
         public Node (float x, float y)
@@ -192,6 +325,7 @@ namespace ElectricData
             imageLink = 96;
         }
     }
+    
 
     public class Header : ElectricObject
     {

@@ -17,11 +17,14 @@ namespace Calculations
         public Dictionary<int, List<int>> wireConnections; 
         public Dictionary<int, List<int>> branchConnectionsToPoints; //punkty i wsztstkie branche ktore z nich wychodza
 
+        
         public int EnergySourcesWiresNumber = 0;
         public double CollectiveResistance = 0;
         public List<WireParts> wireParts; //wszystkie branche podlaczone do punktow
         public List<NodeEquations> NodesCurrentsEquations = new List<NodeEquations>();
         public List<EyesEquations> EyesCurrentsEquations = new List<EyesEquations>();
+        public bool doesHaveDC;
+        public bool doesHaveAC;
         public Hierophant()
         {
             objectsDictionary = new Dictionary<int, ElectricObject>();
@@ -37,6 +40,7 @@ namespace Calculations
         }
         public int getDaddy(int j)
         {
+            if (!wireConnections.ContainsKey(j) || wireConnections[j].Count ==0) return j;
             if (wireConnections[j][0] != j) return getDaddy(wireConnections[j][0]);
             else return j;
         }
@@ -148,8 +152,29 @@ namespace Calculations
             }
 
         }
+        public List<int> KillWirePart (int id)
+        {
+            int found = 0;
+            List<int> zx = new List<int>();
+            for (int i=0; i<wireParts.Count; i++)
+            {
+                zx = new List<int>();
+                WireParts a = wireParts[i];
+                for (int j=0; j<a.ElementsInWire.Count(); j++)
+                if (a.ElementsInWire[j] == id)
+                    {
+                       a.CapacitorBlocking = true;
+                        wireParts[i] = a;
+                        found  = 1;
+                    }
+                else zx.Add(a.ElementsInWire[j]);
+                if (found ==1) break;
+            }
+            return zx;
+        }
         public void RemoveElement(int j,int k)
         {
+            if (!wireConnections.ContainsKey(j)) return;
             int hk = k;
             k = k% 1000;
             for (int i = Nodes.Count - 1; i >= 0; i--)
@@ -161,6 +186,7 @@ namespace Calculations
             {
                 if (wireConnections[j][i] % 1000 == k)
                 wireConnections[j].RemoveAt(i);
+
             }
         }
         public void RemoveUselessNodes()
@@ -177,12 +203,37 @@ namespace Calculations
         }
         public void RemoveKilledNodes(int k)
         {
+            foreach (var key in wireConnections.Keys.ToList())
+{
+    var list = wireConnections[key];
+    if (list.Count == 1 && list[0] != key && list[0] % 1000 == k)
+    {
+        int dead = list[0];
+        int newParent = getDaddy(dead);          // 1002 -> 1000
+        if (newParent % 1000 != k)               // nowy rodzic nie może być z usuwanego elementu
+            list[0] = newParent;
+    }
+}
+            foreach (var item in wireConnections)
+            {
+                if (item.Value.Count == 0)
+                {
+                    wireConnections.Remove(item.Key);
+                }
+            } 
             foreach (var item in wireConnections)
             {
                 for(int i=item.Value.Count() -1; i>=0; i--) 
-                if (item.Value[i] % 1000 == k) 
-                item.Value.RemoveAt(i);
+                if (item.Value[i] % 1000 == k)
+                    {
+                        item.Value.RemoveAt(i);
+                        if (item.Value.Count == 0)
+                        item.Value.Add(item.Key);
+                    }
+                
+                
             }  
+             
         }
         public int RetObjectsCount ()
         {
@@ -203,6 +254,140 @@ namespace Calculations
                 if (objectsDictionary[id].objectValues_list[i].Item1 == v) objectsDictionary[id].objectValues_list[i] = new Tuple<objectValues, double>(v,r);
             }            
             return -1;
+        }
+        public bool doesLoopMakeSense ()
+        {
+            var orphans = wireConnections.Keys
+    .Select(k => k % 1000)
+    .Distinct()
+    .Where(id => !wireConnections.ContainsKey(id + 1000) || !wireConnections.ContainsKey(id + 2000))
+    .ToList();
+
+if (orphans.Count > 0)
+{
+    foreach (var objectId in orphans)
+    {
+        int side1 = objectId + 1000;
+        int side2 = objectId + 2000;
+        RemoveElement(side1, getDaddy(side1));
+        RemoveElement(side2, getDaddy(side2));
+        RemoveKilledNodes2(objectId);
+    }
+    return doesLoopMakeSense();
+}
+
+            foreach (var item in wireConnections)
+            {
+                if (item.Value.Count == 0)
+                {
+                    wireConnections.Remove(item.Key);
+                    continue;
+                }
+            }
+            foreach (var item in wireConnections)
+            {
+                if (item.Value.Count == 0)
+                {
+                    wireConnections.Remove(item.Key);
+                    continue;
+                }
+                if (item.Value[0] == item.Key && item.Value.Count == 1)
+                {
+                     int objectId = item.Key%1000;
+                    int side1 = objectId + 1000;
+                    int side2 = objectId + 2000;
+                    RemoveElement(side1, getDaddy(side1));
+                    RemoveElement(side2, getDaddy(side2));
+                    RemoveKilledNodes2(objectId);
+                    doesLoopMakeSense();
+                }
+                foreach (var node in FindClosedCycleNodes())
+        {
+             int objectId = node%1000;
+                    int side1 = objectId + 1000;
+                    int side2 = objectId + 2000;
+                    RemoveElement(side1, getDaddy(side1));
+                    RemoveElement(side2, getDaddy(side2));
+                    RemoveKilledNodes2(objectId);
+            doesLoopMakeSense();
+        }
+            }  
+            var dead = new HashSet<int>();
+foreach (var key in wireConnections.Keys)
+{
+    int cur = key;
+    var seen = new HashSet<int>();
+    while (wireConnections.TryGetValue(cur, out var l) && l.Count > 0 && l[0] != cur && seen.Add(cur))
+        cur = l[0];
+
+    // czy skończyliśmy na dominującym? jeśli nie (cykl albo brak klucza), to martwy
+    if (!wireConnections.TryGetValue(cur, out var last) || last.Count == 0 || last[0] != cur)
+        dead.Add(key % 1000);
+}
+
+if (dead.Count > 0)
+{
+    foreach (var objectId in dead)
+    {
+        int side1 = objectId + 1000;
+        int side2 = objectId + 2000;
+        RemoveElement(side1, getDaddy(side1));
+        RemoveElement(side2, getDaddy(side2));
+        RemoveKilledNodes2(objectId);
+    }
+    return doesLoopMakeSense();
+}
+
+return wireConnections.Count > 0;
+        }
+        private List<int> FindClosedCycleNodes()
+{
+    var result = new List<int>();
+    var visited = new HashSet<int>();
+
+    foreach (var start in wireConnections.Keys.ToList())
+    {
+        if (visited.Contains(start)) continue;
+
+        var path = new List<int>();
+        int cur = start;
+
+        while (!visited.Contains(cur)
+               && wireConnections.TryGetValue(cur, out var list)
+               && list.Count == 1)
+        {
+            visited.Add(cur);
+            path.Add(cur);
+            cur = list[0];
+        }
+
+        int idx = path.IndexOf(cur);
+        if (idx >= 0)
+            result.AddRange(path.Skip(idx));
+    }
+    return result;
+}
+        public void RemoveKilledNodes2(int k)
+        {
+                        foreach (var item in wireConnections)
+            {
+                if (item.Key %1000 == k)    wireConnections.Remove(item.Key);
+                if (item.Value.Count == 0)
+                {
+                    wireConnections.Remove(item.Key);
+                }
+            } 
+            foreach (var item in wireConnections)
+            {
+                for(int i=item.Value.Count() -1; i>=0; i--) 
+                if (item.Value[i] % 1000 == k)
+                    {
+                        item.Value.RemoveAt(i);
+                    }
+                
+                
+            }  
+             
         }
         
     }

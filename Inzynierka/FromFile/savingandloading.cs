@@ -20,13 +20,13 @@ namespace ElectricData
         {
             switch (l)
             {
-                            case 7:
+                            case 9:
                             menu.Open(true);  
                             break;
-                            case 8:
+                            case 10:
                             menu.Open(false);
                             break;
-                            case 9:
+                            case 11:
                             return 5;
 
             };
@@ -99,8 +99,18 @@ namespace ElectricData
 
         case "Cell":
             return new Cell(x, y, wartosci);
-        case "ACSource":
-            return new ACSource(x,y,wartosci);
+        case "CurrentSourceDC":
+            return new CurrentSourceDC(x,y,wartosci);
+        case "CurrentSourceAC":
+            return new CurrentSourceAC(x,y,wartosci);
+        case "Coil":
+            return new Coil(x,y,wartosci);
+        case "Capacitor":
+        return new Capacitor(x,y,wartosci);
+        case "Diode":
+        return new Diode(x,y,wartosci);
+        case "Switch":
+        return new Switch(x,y,wartosci);
         default:
         return null;
     }

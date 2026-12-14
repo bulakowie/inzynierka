@@ -19,9 +19,13 @@ public  class PrepareEquations()
     public Dictionary<string,bool> isKnown = new Dictionary<string, bool>();
 
     public void getEquations (Hierophant h,ref Dictionary<string,  List<Equation>> e,ref Dictionary<string, double> a,ref Dictionary<string,bool> u )
-    {
-        getEyesEquationsIntoEquations(h);
+    { 
+        if (h.NodesCurrentsEquations.Count> 0 || h.EyesCurrentsEquations.Count> 0)
+        {
+            getEyesEquationsIntoEquations(h);
+        
         getNodesEquationsIntoEquations(h);
+        }
         writeOwnedValues(h);
         Ohm(h);
         e = this.Encyclopedia;
@@ -34,6 +38,7 @@ public  class PrepareEquations()
         }
     public void getEyesEquationsIntoEquations(Hierophant h)
 {
+   
     for (int i = 0; i < h.EyesCurrentsEquations.Count; i++)
     {
         EyesEquations n = h.EyesCurrentsEquations[i];
@@ -144,6 +149,7 @@ public  class PrepareEquations()
             for (int i=0; i<h.wireParts.Count; i++)
             {
                 WireParts n = h.wireParts[i];
+                if (n.CapacitorBlocking) continue;
                  s = "+R" + i;
                 if (n.collectiveResistance > 0)
                 {
@@ -155,8 +161,20 @@ public  class PrepareEquations()
                 s = "+V" + i;
                 if (n.collectiveVoltage > 0)
                 {
+                    if (n.collectiveResistance > 0) //jesli na tym samym obwodzie jest tez rzystancja, nie mozemy powiedziec ze V obwodu jest okjresloną wartoscia niestety.
+                    {
+                            isKnown[s] = false;
+                            s = "+E" + i;
+                            isKnown[s] = true;
+                            if (n.isReversed)  ActualValues[s] = -n.collectiveVoltage; 
+                            else ActualValues[s] = n.collectiveVoltage; 
+                    }
+                else //no chyba ze nie ma resystora
+                {
                     ActualValues[s] = n.collectiveVoltage;
                     isKnown[s]= true; 
+                }
+                    
                 }
                 else isKnown[s]= false;
                 s = "+I" + i;

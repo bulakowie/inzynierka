@@ -17,6 +17,8 @@ namespace Calculations
         public double collectiveVoltage;
         public double collectiveCurrent;
         public bool wasTouched;
+        public bool CapacitorBlocking;
+        public bool isReversed;
     }
     public static class CalculateMain
     {
@@ -83,7 +85,6 @@ namespace Calculations
                         }
                 }
             }   
-
             ret.RemoveUselessNodes();
             CreateWireState(ret);
             for (int i=0; i<ret.Nodes.Count; i++)
@@ -122,7 +123,26 @@ namespace Calculations
                     }
                 }
             }
-
+            if (ret.wireParts.Count == 0 && ret.Nodes.Count > 0)
+            {
+                 int start = ret.Nodes[0];
+                WireParts wp = new WireParts();
+    wp.ElementsInWire = new List<int>();
+    wp.point1 = start;
+    int r = goTillTheEndOfWire(ref wp, ret.wireConnections[start][0], ret);
+    if (r != -1)
+    {
+        wp.point2 = start;                   
+        if (wp.collectiveVoltage > 0 || wp.collectiveCurrent > 0) ret.EnergySourcesWiresNumber++;
+        if (wp.collectiveVoltage < 0 || wp.collectiveCurrent < 0)
+        {
+            wp.collectiveVoltage *= -1;
+            wp.collectiveCurrent *= -1;
+        }
+        ret.wireParts.Add(wp);
+        ret.branchConnectionsToPoints[start] = new List<int> { 0 };
+    }
+            }
         return ret;
         }
     
@@ -139,16 +159,30 @@ namespace Calculations
                 break;
                 case "Cell":
                 //prad leci od 1000 do 2000
+                h.doesHaveDC = true;
                 if (element >=2000 && nextElement < 2000)
                 wireParts.collectiveVoltage -= h.objectsDictionary[element%1000].objectValues_list[0].Item2;
                 else if (element <2000 && nextElement >= 2000)
                 wireParts.collectiveVoltage += h.objectsDictionary[element%1000].objectValues_list[0].Item2;
                 break;
-                case "ACSource":
+                case "CurrentSourceDC":
+                h.doesHaveDC = true;
                 if (element >=2000 && nextElement < 2000)
                 wireParts.collectiveCurrent -= h.objectsDictionary[element%1000].objectValues_list[0].Item2;
                 else if (element <2000 && nextElement >= 2000)
                 wireParts.collectiveCurrent += h.objectsDictionary[element%1000].objectValues_list[0].Item2;
+                break;
+                case "Coil":
+                break;
+                case "Capacitor":
+                break;
+                case "ACSource":
+                h.doesHaveAC = true;
+                break;
+                case "CurrentSourceAC":
+                h.doesHaveAC = true;
+                break;
+                case "Diode":
                 break;
             }
 
@@ -169,11 +203,15 @@ namespace Calculations
             {
                 int dad = h.getDaddy(nextElement);
                 if (dad % 1000 == nextElement % 1000) dad = h.wireConnections[dad][1];
+                if (h.getDaddy(nextElement) == wireParts.point1)
+                {
+                wireParts.point2 = wireParts.point1;
+                return 1;
+                }
                 return goTillTheEndOfWire (ref wireParts, dad,h);
             }
             return 1;
-        }
-    
+        }   
         public static string CalculateMainHub (int a)
         {
              ObjectList obj = ObjectList.getInstance();
@@ -181,10 +219,13 @@ namespace Calculations
             if (!con.isCircuitClosed(obj)) return "Blad obwodu!";
             Hierophant mainH = createHierophant(obj, con);
             SimpleCalculations l = new SimpleCalculations();
+            SimpleCalculationsPreparations piotr =  new SimpleCalculationsPreparations();
             string s = l.CalculateEqResistance(mainH);
             finalEquationSolver finalEquationSolver = new finalEquationSolver();
             finalEquationSolver.getEquations(mainH);
             finalEquationSolver.Loop(mainH);
+            finalValueSolver z = new finalValueSolver();
+            z.Solve(ref finalEquationSolver, ref mainH);
             return s;
         }    
     }

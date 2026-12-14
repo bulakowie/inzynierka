@@ -43,8 +43,6 @@ namespace Calculations
                 string _r = "+R" + j.ToString();
                 string _i = "+I" + j.ToString();
 
-                double v = a.ActualValues[_v];
-                double r = a.ActualValues[_r];
                 double i = a.ActualValues[_i];
 
                 solutionWire wire;

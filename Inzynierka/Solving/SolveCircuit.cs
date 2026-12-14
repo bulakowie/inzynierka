@@ -25,14 +25,14 @@ namespace Calculations
         public string stepType;
         public IRelation PierwszyWzor;
         public IRelation DrugiWzor;
-        public List<Tuple<double,string>> wyjscie;
-        public Step(string stepType, IRelation PierwszyWzor, IRelation DrugiWzor, List<Tuple<double,string>> Wyjscie)
+        public List<Tuple<double, string>> wyjscie;
+        public Step(string stepType, IRelation PierwszyWzor, IRelation DrugiWzor, List<Tuple<double, string>> Wyjscie)
         {
             this.stepType = stepType;
             this.PierwszyWzor = PierwszyWzor;
             this.DrugiWzor = DrugiWzor;
             this.wyjscie = Wyjscie;
-        } 
+        }
     }
     public interface IRelation
     {
@@ -224,11 +224,33 @@ namespace Calculations
                             //robimy pary : liczba + klucz
                             string r_string = "+R" + nm;
                             string i_string = "+I" + nm;
+                            string e_string = "+E" + nm;
                             if (isKnown[v_string])
                             {
                                 double value = ActualValues[v_string];
+
                                 Tuple<double, string> v = new Tuple<double, string>(-value, "1");
                                 currentRelations.values.Add(v);
+                            }
+                            else if (isKnown.ContainsKey(e_string) && isKnown[e_string])
+                            {
+                                double value = ActualValues[e_string];
+                                Tuple<double, string> v = new Tuple<double, string>(-value, "1");
+                                currentRelations.values.Add(v);
+                                string s;
+                                if (isKnown[r_string])
+                                {
+                                    value = ActualValues[r_string];
+                                    s = "+I" + getNumberFromKey(r_string);
+                                }
+                                else
+                                {
+                                    value = ActualValues[i_string];
+                                    s = "+R" + getNumberFromKey(i_string);
+                                }
+                                v = new Tuple<double, string>(value, s);
+                                currentRelations.values.Add(v);
+                                currentRelations.containedKeys.Add(s);
                             }
                             else if (isKnown[r_string] || isKnown[i_string])
                             {
@@ -248,6 +270,8 @@ namespace Calculations
                                 currentRelations.values.Add(v);
                                 currentRelations.containedKeys.Add(s);
                             }
+
+
                             for (int i = 0; i < z.values.Count; i++)
                             {
                                 v_string = getKeyFromEquation(z.values[i]);
@@ -257,6 +281,9 @@ namespace Calculations
                                 else isReverse = false;
                                 r_string = "+R" + nm;
                                 i_string = "+I" + nm;
+                                e_string = "+E" + nm;
+
+                                // *** WARTOSCI KOLEJNE ***
                                 if (isKnown[v_string])
                                 {
                                     double value = ActualValues[v_string];
@@ -264,6 +291,40 @@ namespace Calculations
                                     Tuple<double, string> v = new Tuple<double, string>(value, "1");
 
                                     currentRelations.values.Add(v);
+                                }
+                                else if (isKnown.ContainsKey(e_string))
+                                {
+                                    double value = ActualValues[e_string];
+                                    if (isReverse) value *= -1;
+
+                                    int check = 0;
+                                    for (int j = 0; j < currentRelations.values.Count; j++)
+                                    {
+                                        if (currentRelations.values[j].Item2 == "1")
+                                        {
+                                            currentRelations.values[j] = new Tuple<double, string>(
+                                                currentRelations.values[j].Item1 + value, "1");
+                                            check = 1;
+                                            break;
+                                        }
+                                    }
+                                    if (check == 0)
+                                        currentRelations.values.Add(new Tuple<double, string>(value, "1"));
+                                    string s;
+                                    if (isKnown[r_string])
+                                    {
+                                        value = ActualValues[r_string];
+                                        s = "+I" + getNumberFromKey(r_string);
+                                    }
+                                    else
+                                    {
+                                        value = ActualValues[i_string];
+                                        s = "+R" + getNumberFromKey(i_string);
+                                    }
+                                    if (isReverse) value *= -1;
+                                    Tuple<double, string> v = new Tuple<double, string>(-value, s);
+                                    currentRelations.values.Add(v);
+                                    currentRelations.containedKeys.Add(s);
                                 }
                                 else if (isKnown[r_string] || isKnown[i_string])
                                 {
@@ -310,6 +371,7 @@ namespace Calculations
                 {
                     foreach (Equation z in Encyclopedia[g])
                     {
+                        if (z.values.Count == 0) continue;
                         if (z.values[0][1] != 'I') continue;
                         else
                         {
@@ -320,6 +382,9 @@ namespace Calculations
                             string nm = getNumberFromKey(i_string);
                             //mamy V, jakie mamy przypadki?
                             //mozemy znac V, wtedy podstawiamy po prostu liuczbe
+                            //OKEJ NIE SLUCHAJ STARYCH KOMENTARZY ONE KŁAMIĄ
+                            //JEST NOWA REALIZACJA
+                            //TERAZ JEST JESZCZE E, TRZEBA UWAZAC NA NIE
                             //mozemy znac R, wtedy podstawiamy pod R liczbe i zostaje 12 I3 narzyklad
                             //mozemy znac I, to wtedy na tej samej zasadzie
                             //po prostu teraz zamiast +V4 = +R4*+4I 
@@ -365,10 +430,14 @@ namespace Calculations
 
             removeDependentRelations();
             getMaxContainedKeys();
-            attemtToSolve();
-
+            if (currentRelations1.Count > 0) attemtToSolve();
+            else solveRightAway();
         }
+        public bool solveRightAway()
+        {
 
+            return true;
+        }
         public bool attemtToSolve()
         {
             removeRepeatsFromCurrentRelations();
@@ -378,23 +447,23 @@ namespace Calculations
             {
                 CreateXEqualsSomethingFormulasWrapper();
                 removeRepeatsFromCurrentRelations();
-                if (CheckIfSolvable() != -1) break;   
+                if (CheckIfSolvable() != -1) break;
                 //Przekształcenie: odnajdujemy równanie x + y + z = 0 gdzie mamy już przekształcone z innego źródła x = y + z, co daje nam y + z = 0, zmienjszajac liczbe zmiennych
 
                 CreateShorteningFormulasWrapper();
                 removeRepeatsFromCurrentRelations();
-                if (CheckIfSolvable() != -1) break;   
+                if (CheckIfSolvable() != -1) break;
 
                 //Dodanie stronami: odnajdujemy równanie x + y = 0 oraz inne rownanie x + y =0, które jesteśmy w stanie dodać by otrzymać x = coś
                 CreateAddTwoFormulasWrapper();
                 removeRepeatsFromCurrentRelations();
-                if (CheckIfSolvable() != -1) break;   
+                if (CheckIfSolvable() != -1) break;
 
                 PrintRelations(globalSolvingList);
-                    if (CheckIfSolvable() != -1) break;   
-                }
-            
-return false;
+                if (CheckIfSolvable() != -1) break;
+            }
+
+            return false;
         }
 
         public int CheckIfSolvable()
@@ -405,7 +474,7 @@ return false;
                 {
                     SolvingProblemElement element = globalSolvingList[i];
                     Console.WriteLine($"Main value: {element.mainValue}");
-                    
+
                     Console.WriteLine("Values:");
 
                     if (element.values != null)
@@ -413,48 +482,36 @@ return false;
                         foreach (var value in element.values)
                         {
                             Console.WriteLine($"{value.Item1} : {value.Item2}");
-                        } 
+                        }
                     }
-                    for (int k=0; k<element.wzory.Count; k++)
 
-                    {      
-                        if (element.wzory[k].stepType == "Wyciagniecie X") continue;
-                        Console.WriteLine("POCZATEK!"); 
-                        Console.WriteLine(element.wzory[k].stepType);
-                        for (int k1 = 0; k1<element.wzory[k].PierwszyWzor.values.Count(); k1++) Console.Write(element.wzory[k].PierwszyWzor.values[k1]);
-                        Console.WriteLine(" ");
-                        if (element.wzory[k].DrugiWzor != null) for (int k2 = 0; k2<element.wzory[k].DrugiWzor.values.Count(); k2++) Console.Write(element.wzory[k].DrugiWzor.values[k2]);
-                        Console.WriteLine("Wzor wyjsciowy:");
-                        for (int k1 = 0; k1<element.wzory[k].wyjscie.Count(); k1++) Console.Write(element.wzory[k].wyjscie[k1] + " ");
-                        Console.WriteLine("KONIEC!");
-                    }
                     ALGEBRAsolveEquation(element);
-                    int progress =1;
+                    int progress = 1;
                     while (progress > 0)
                     {
                         progress = 0;
                         foreach (var item2 in globalSolvingList)
                         {
-                             KeyValuePair<string, List<Tuple<double,string>>> send = new KeyValuePair<string, List<Tuple<double,string>>>(item2.mainValue,item2.values);
+                            KeyValuePair<string, List<Tuple<double, string>>> send = new KeyValuePair<string, List<Tuple<double, string>>>(item2.mainValue, item2.values);
                             if (canCaluclate2(send))
                             {
-                                progress ++;
+                                progress++;
                             }
-                            
+
                         }
-                        if (OhmRightCalculations()) progress ++;
+                        if (OhmRightCalculations()) progress++;
                     }
                     writingSolutionToFile.writeCurrentSolution(element);
                     return i;
                 }
-                
+
 
             }
             return -1;
         }
-        public bool OhmRightCalculations ()
+        public bool OhmRightCalculations()
         {
-            
+
             string v = "V";
             string i = "I";
             string r = "R";
@@ -463,7 +520,7 @@ return false;
             while (true)
             {
                 int problem = 0;
-                double _v =-777.77, _i = -777.77, _r = -777.77;
+                double _v = -777.77, _i = -777.77, _r = -777.77;
                 v = "V";
                 v = "+" + "V" + constVcount.ToString();
                 i = "+" + "R" + constVcount.ToString();
@@ -478,51 +535,51 @@ return false;
                     else problem++;
                     if (isKnown[r]) _r = ActualValues[r];
                     else problem++;
-                    if (problem!= 1) continue;
-                    
+                    if (problem != 1) continue;
+
                     if (_v == -777.77)
                     {
                         isKnown[v] = true;
-                        ActualValues[v]= _i * _r;
+                        ActualValues[v] = _i * _r;
                         if (Math.Abs(ActualValues[v]) < 1e-9) ActualValues[v] = 0;
                     }
                     else if (_r == -777.77)
                     {
                         isKnown[r] = true;
-                        ActualValues[r]= _v / _i;
+                        ActualValues[r] = _v / _i;
                         if (Math.Abs(ActualValues[r]) < 1e-9) ActualValues[r] = 0;
                     }
                     else if (_i == -777.77)
                     {
                         isKnown[i] = true;
-                        ActualValues[i]= _v / _r;
+                        ActualValues[i] = _v / _r;
                         if (Math.Abs(ActualValues[i]) < 1e-9) ActualValues[i] = 0;
                     }
                     return true;
 
                 }
-                
+
             }
             return false;
-        } 
-        public bool canCaluclate2(KeyValuePair<string, List<Tuple<double,string>>> item)
+        }
+        public bool canCaluclate2(KeyValuePair<string, List<Tuple<double, string>>> item)
         {
             int problemCount = 0;
-            double mainValue =0;
+            double mainValue = 0;
             bool isSolvingOnRight = false;
             double additionValues = 0;
             string solution = "";
             double divideSolutyion = 1;
             if (item.Key == "0") problemCount = 0;
             else if (!isKnown[item.Key])
-           {
+            {
                 isSolvingOnRight = true;
                 problemCount++;
             }
             else additionValues += ActualValues[item.Key];
 
 
-                for (int i=0; i<item.Value.Count; i++)
+            for (int i = 0; i < item.Value.Count; i++)
                 if (getKeyFromEquation(item.Value[i].Item2) == "1")
                 {
                     additionValues += item.Value[i].Item1;
@@ -534,12 +591,12 @@ return false;
                     divideSolutyion = item.Value[i].Item1;
                 }
                 else
-                    {
-                        string g = getKeyFromEquation(item.Value[i].Item2);
-                        additionValues +=ActualValues[g] * item.Value[i].Item1;
+                {
+                    string g = getKeyFromEquation(item.Value[i].Item2);
+                    additionValues += ActualValues[g] * item.Value[i].Item1;
 
-                    }
-            
+                }
+
             if (problemCount > 1 || problemCount == 0) return false;
             else
             {
@@ -547,39 +604,39 @@ return false;
                 {
                     isKnown[item.Key] = true;
                     ActualValues[item.Key] = additionValues;
-                    if (Math.Abs( ActualValues[item.Key]) < 1e-9)  ActualValues[item.Key] = 0;
+                    if (Math.Abs(ActualValues[item.Key]) < 1e-9) ActualValues[item.Key] = 0;
                 }
                 else
                 {
                     isKnown[solution] = true;
                     ActualValues[solution] = -additionValues / divideSolutyion;
-                     if (Math.Abs(ActualValues[solution]) < 1e-9) ActualValues[solution] = 0;
+                    if (Math.Abs(ActualValues[solution]) < 1e-9) ActualValues[solution] = 0;
                 }
-                 return true;
+                return true;
             }
         }
-        
-        
-        public void ALGEBRAsolveEquation( SolvingProblemElement element )
+
+
+        public void ALGEBRAsolveEquation(SolvingProblemElement element)
         {
             string key = "";
             double value = 0;
             double otherValue = 0;
-            for (int i=0; i<element.values.Count; i++)
+            for (int i = 0; i < element.values.Count; i++)
             {
                 if (element.values[i].Item2 != "1")
                 {
                     key = element.values[i].Item2;
                     value = element.values[i].Item1;
                 }
-                else if(element.values[i].Item2 == "1")
+                else if (element.values[i].Item2 == "1")
                 {
-                    otherValue= element.values[i].Item1;
+                    otherValue = element.values[i].Item1;
                 }
             }
             isKnown[key] = true;
-            ActualValues[key] =  -otherValue / value;
-        }        
+            ActualValues[key] = -otherValue / value;
+        }
         public void CreateAddTwoFormulasWrapper()
         {
             List<IRelation> allRelations =
@@ -614,7 +671,7 @@ return false;
             if (a is SolvingProblemElement test2) newElement.wzory.AddRange(test2.wzory);
             if (b is SolvingProblemElement test3) newElement.wzory.AddRange(test3.wzory);
 
-            
+
             newElement.containedKeys = new HashSet<string>(); ;
             newElement.values = new List<Tuple<double, string>>();
             newElement.mainValue = "0";
@@ -669,10 +726,10 @@ return false;
             newElement.containedKeys = new HashSet<string>(newElement.values.Where(v => v.Item2 != "1").Select(v => v.Item2));
             if (newElement.containedKeys.Count == 0) return;
             if (newElement.containedKeys.Count > maxContainedKeys) return;
-            Step step = new Step("Dodanie stronami", a,b, newElement.values);
+            Step step = new Step("Dodanie stronami", a, b, newElement.values);
             newElement.wzory.Add(step);
             if (newElement.values.Count() > 0) globalSolvingList.Add(newElement);
-            
+
 
         }
         public void CreateXEqualsSomethingFormulasWrapper()
@@ -692,9 +749,9 @@ return false;
             SolvingProblemElement newElement = new SolvingProblemElement();
             newElement.wzory = new List<Step>();
             if (a is SolvingProblemElement test2) newElement.wzory.AddRange(test2.wzory);
-            
-            
-            
+
+
+
             newElement.containedKeys = a.containedKeys;
             newElement.values = new List<Tuple<double, string>>();
             double dzielnik = 0;
@@ -717,17 +774,17 @@ return false;
                 }
             }
             if (newElement.containedKeys.Count == 0) return;
-if (newElement.containedKeys.Count > maxContainedKeys) return;
+            if (newElement.containedKeys.Count > maxContainedKeys) return;
 
-Step step = new Step("Wyciagniecie X", a, null, newElement.values);
-newElement.wzory.Add(step);
+            Step step = new Step("Wyciagniecie X", a, null, newElement.values);
+            newElement.wzory.Add(step);
 
-if (XFormulaExists(newElement)) return;   // <- nowa linia
+            if (XFormulaExists(newElement)) return;   // <- nowa linia
 
-if (!globalXEqualsDictionary.ContainsKey(newElement.mainValue))
-    globalXEqualsDictionary[newElement.mainValue] = new List<SolvingProblemElement>();
-globalXEqualsDictionary[newElement.mainValue].Add(newElement);
-            
+            if (!globalXEqualsDictionary.ContainsKey(newElement.mainValue))
+                globalXEqualsDictionary[newElement.mainValue] = new List<SolvingProblemElement>();
+            globalXEqualsDictionary[newElement.mainValue].Add(newElement);
+
         }
 
         public void CreateShorteningFormulasWrapper()
@@ -737,21 +794,21 @@ globalXEqualsDictionary[newElement.mainValue].Add(newElement);
                 CurrentRelations a = currentRelations1[i];
                 foreach (string g in a.containedKeys)
                 {
-                    List <SolvingProblemElement> solvinglist = globalXEqualsDictionary[g];
+                    List<SolvingProblemElement> solvinglist = globalXEqualsDictionary[g];
                     for (int j = 0; j < solvinglist.Count(); j++)
                     {
-                            int n = compareHashKeys(a.containedKeys, solvinglist[j].containedKeys);
-                            if (n < 2 || n == 9)
-                            {
-                                CreateShorteningFormulas(currentRelations1[i], solvinglist[j], g);
-                            }
+                        int n = compareHashKeys(a.containedKeys, solvinglist[j].containedKeys);
+                        if (n < 2 || n == 9)
+                        {
+                            CreateShorteningFormulas(currentRelations1[i], solvinglist[j], g);
+                        }
 
                     }
                 }
             }
         }
 
-       
+
         public void CreateShorteningFormulas(IRelation a, IRelation b, string v)
         {
             SolvingProblemElement newElement = new SolvingProblemElement();
@@ -764,7 +821,7 @@ globalXEqualsDictionary[newElement.mainValue].Add(newElement);
             if (b is SolvingProblemElement test3)
                 newElement.wzory.AddRange(test3.wzory);
 
-            
+
 
             newElement.mainValue = "0";
             newElement.values = new List<Tuple<double, string>>();
@@ -823,8 +880,8 @@ globalXEqualsDictionary[newElement.mainValue].Add(newElement);
 
             if (newElement.values.Count == 0)
                 return;
-            Step step = new Step("Podstawianie wartosci", a , b,newElement.values);
-newElement.wzory.Add(step);
+            Step step = new Step("Podstawianie wartosci", a, b, newElement.values);
+            newElement.wzory.Add(step);
             globalSolvingList.Add(newElement);
         }
         public int compareHashKeys(HashSet<string> a, HashSet<string> b)
@@ -834,8 +891,7 @@ newElement.wzory.Add(step);
         }
         public List<CurrentRelations> GetCurrentRelationsForVar(string s)
         {
-            List<CurrentRelations> a = new List<CurrentRelations>()
-            ;
+            List<CurrentRelations> a = new List<CurrentRelations>();
             for (int i = 0; i < currentRelations1.Count(); i++)
             {
                 if (currentRelations1[i].containedKeys.Contains(s)) a.Add(currentRelations1[i]);
@@ -1094,36 +1150,36 @@ newElement.wzory.Add(step);
                 if (a > maxContainedKeys) maxContainedKeys = a;
 
             }
-           // maxContainedKeys += 1;
+            // maxContainedKeys += 1;
             return;
         }
         private bool XFormulaExists(SolvingProblemElement candidate)
-{
-    if (!globalXEqualsDictionary.TryGetValue(candidate.mainValue, out var list))
-        return false;
-
-    const double EPS = 1e-9;
-    var d1 = Canon(candidate);
-
-    foreach (var existing in list)
-    {
-        var d2 = Canon(existing);
-        if (d1.Count != d2.Count) continue;
-
-        bool same = true;
-        foreach (var kv in d1)
         {
-            if (!d2.TryGetValue(kv.Key, out double v2) ||
-                Math.Abs(kv.Value - v2) > EPS * Math.Max(1.0, Math.Abs(kv.Value)))
+            if (!globalXEqualsDictionary.TryGetValue(candidate.mainValue, out var list))
+                return false;
+
+            const double EPS = 1e-9;
+            var d1 = Canon(candidate);
+
+            foreach (var existing in list)
             {
-                same = false;
-                break;
+                var d2 = Canon(existing);
+                if (d1.Count != d2.Count) continue;
+
+                bool same = true;
+                foreach (var kv in d1)
+                {
+                    if (!d2.TryGetValue(kv.Key, out double v2) ||
+                        Math.Abs(kv.Value - v2) > EPS * Math.Max(1.0, Math.Abs(kv.Value)))
+                    {
+                        same = false;
+                        break;
+                    }
+                }
+                if (same) return true;
             }
+            return false;
         }
-        if (same) return true;
-    }
-    return false;
-}
         public static void PrintRelations(List<SolvingProblemElement> relations)
         {
             foreach (var relation in relations)

@@ -124,10 +124,34 @@ namespace ElectricData
                 break;
 
                 case 2:
-                ACSource d= new ACSource(x,y);
+                CurrentSourceDC d= new CurrentSourceDC(x,y);
                 listaObiektow.Add(d);
                 break;
+                case 3:
+                Coil c = new Coil(x,y);
+                listaObiektow.Add(c);
                 break;
+                case 4:
+                Capacitor z = new Capacitor(x,y);
+                listaObiektow.Add(z);
+                break;
+                case 5:
+                ACSource zx = new ACSource(x,y);
+                listaObiektow.Add(zx);
+                break;
+                case 6:
+                Diode ll = new Diode(x,y);
+                listaObiektow.Add(ll);
+                break;
+                case 7:
+                CurrentSourceAC zax = new CurrentSourceAC(x,y);
+                listaObiektow.Add(zax);
+                break;
+                case 8:
+                Switch saas = new Switch(x,y);
+                listaObiektow.Add(saas);
+                break;
+
                 default: return -1;
             }
             objectCoordsMap[listaObiektow.Count()-1] = new Tuple<float, float>(listaObiektow[listaObiektow.Count()-1].X, listaObiektow[listaObiektow.Count()-1].Y);

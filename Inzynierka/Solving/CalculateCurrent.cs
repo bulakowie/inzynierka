@@ -2,6 +2,7 @@ using System.Net;
 using System.Security.Cryptography.X509Certificates;
 using System.Text.Encodings.Web;
 using ElectricData;
+using OpenTK.Graphics.GL;
 using OpenTK.Graphics.OpenGL;
 using OpenTK.Input.Hid;
 using OpenTK.Mathematics;
@@ -24,20 +25,78 @@ namespace Calculations
         Hierophant h;
         List<double> resistorList;
             string s ="";
+void RemoveWireLikeElement(int x)
+{
+    int d1 = h.getDaddy(x + 1000);
+    int d2 = h.getDaddy(x + 2000);
 
-        public string CalculateEqResistance(Hierophant h2)
+    if (d1 != d2)
+    {
+        // ocalały węzeł nie może należeć do usuwanego elementu
+        int keep, swallow;
+        if (d1 % 1000 != x)      { keep = d1; swallow = d2; }
+        else if (d2 % 1000 != x) { keep = d2; swallow = d1; }
+        else                     { keep = -1; swallow = -1; } 
+
+        if (keep != -1)
+        {
+            h.AddConnectionSwallow(keep, swallow);   
+            h.Nodes.RemoveAll(n => n == swallow);    
+            h.RemoveElement(keep, x);               
+
+            if (h.wireConnections[keep].Count >= 2 && !h.Nodes.Contains(keep))
+                h.Nodes.Add(keep);
+        }
+        else
+        {
+            h.RemoveElement(d1, x);
+            h.RemoveElement(d2, x);
+        }
+    }
+    else
+    {
+        h.RemoveElement(d1, x);
+    }
+
+    h.RemoveKilledNodes(x);
+}
+        public string CalculateEqResistance(Hierophant h2) //Zadaniem tego kodu jest znalezienie rezystancji zastepczej obwodu lub skrocenie rezystorów ze sobą. Tylko tyle, nie rozwiązujemy tutaj nic
         {
             double r = 0;
             this.h = h2;
             resistorList = new List<double>();
+            List<int> resistorDeleteList = new List<int>();
             for (int i =0; i<h.RetObjectsCount(); i++)
             {
                 if (h.objectsDictionary[i].objectName == "Resistor")
                 {
                     resistorList.Add(h.getValue(i,objectValues.Resistance));
                 }
+                else if  ((h.objectsDictionary[i].objectName == "Coil" && !h2.doesHaveAC) || (h.objectsDictionary[i].objectName == "Switch" && h.objectsDictionary[i].objectValues_list[0].Item2 !=0 ))
+                {
+                    resistorList.Add(-1); 
+                    RemoveWireLikeElement(i);
+                }
+                else if ((h.objectsDictionary[i].objectName == "Capacitor" && !h2.doesHaveAC )||(h.objectsDictionary[i].objectName == "Switch" && h.objectsDictionary[i].objectValues_list[0].Item2 == 0 ))
+                {
+                    int objectId = i;
+                    int side1 = objectId + 1000;
+                    int side2 = objectId + 2000;
+                    h.RemoveElement(side1, h.getDaddy(side1));
+                    h.RemoveElement(side2, h.getDaddy(side2));
+                    h.RemoveKilledNodes(objectId);
+                    if (!h.doesLoopMakeSense()) return "Prad nie plynie, obwod przerwany";
+                    List<int> pi = h.KillWirePart(objectId);
+                    for (int z=0; z<pi.Count; z++)
+                    {
+                        resistorDeleteList.AddRange(pi);
+                    }
+                    resistorList.Add(-0.009);
+                
+                }
                 else  resistorList.Add(-0.33);
             }
+            for (int i=0; i<resistorDeleteList.Count; i++) resistorList[resistorDeleteList[i]] = -1;
             s += "Poczatek programu! Obliczamy rezystancje zastepcza!\n";
             while (true)
             {
@@ -57,6 +116,7 @@ namespace Calculations
                     {
                         break;
                     }
+
                     
 
                 }
@@ -87,7 +147,7 @@ namespace Calculations
             r = 0;
             for (int j=0; j<resistorList.Count(); j++)
             {
-                if (resistorList[j] == -1 ||resistorList[j] == -0.33 ) continue;
+                if (resistorList[j] < 0) continue;
                 else
                 {
                     if (r != 0)
@@ -140,6 +200,7 @@ namespace Calculations
             }
             return false;
         }
+
         public bool parallel (int node)
         {
             string sa ="";
@@ -275,28 +336,22 @@ namespace Calculations
         }
         void CalculateMoreStuff_one_source (Hierophant h)
         {
-            if (h.EnergySourcesWiresNumber> 1)
-            {
-                return;
-            }
+
             double TotalVoltage = 0;
             double mainWireCurrent = 0;
             int mainWire = -1;
-            for (int i=0; i<h.wireParts. Count; i++) 
+            for (int i=0; i<h.wireParts.Count; i++) 
             {
                 if (h.wireParts[i].collectiveVoltage > 0 || h.wireParts[i].collectiveCurrent > 0) mainWire = i;
                 TotalVoltage += h.wireParts[i].collectiveVoltage;
                 mainWireCurrent +=   h.wireParts[i].collectiveCurrent;
             }
             if (mainWire<0) return;
+                        WireParts l = h.wireParts[mainWire];
 
+            if (mainWireCurrent == 0 && h.CollectiveResistance > 0) l.collectiveCurrent = TotalVoltage / h.CollectiveResistance;
             //obliczenie current dla obwodu glownego, potem mozna isc dalej
-            WireParts l = h.wireParts[mainWire];
-            if (h.CollectiveResistance > 0)
-            {
-                l.collectiveCurrent =  h.wireParts[mainWire].collectiveVoltage / h.CollectiveResistance;
-                l.collectiveVoltage -=  l.collectiveCurrent* h.wireParts[mainWire].collectiveResistance;
-            }
+            else if (l.collectiveVoltage == 0 && h.CollectiveResistance > 0)  l.collectiveVoltage = l.collectiveCurrent * h.CollectiveResistance;
             h.wireParts[mainWire] = l;
             s+="Napiecie na calym obwodzie=" + l.collectiveCurrent.ToString() + "\n";
             HashSet<int> bleh = new HashSet<int>();
@@ -304,7 +359,7 @@ namespace Calculations
             ProceedNodesCalculations(h,h.wireParts[mainWire].point2, bleh, mainWire);
             //Przygotowanie wzorow na wezly
             ProceedEyesCalculations(h,h.wireParts[mainWire].point2, bleh2, new List<int>(), mainWire, h.wireParts[mainWire].point2, mainWire,0 );
-            
+            if (h.EyesCurrentsEquations.Count == 1) h.EyesCurrentsEquations = new List<EyesEquations>();
         }
 
         void ProceedNodesCalculations(Hierophant h, int point, HashSet<int> ha, int direction)                                                                          
@@ -326,6 +381,7 @@ namespace Calculations
                 } 
                 var g = h.wireParts[h.branchConnectionsToPoints[point][i]];
                 int pathID =h.branchConnectionsToPoints[point][i];
+                if (g.CapacitorBlocking) return;
                 //przypadki:
                 //Zle ustawiony przez domyslne tworzenie: obroc i przypisz
                 //Zle ustawiony JUŻ PRZEZ ZMIANE: Dodaj jako ujemnego lorda
@@ -336,9 +392,11 @@ namespace Calculations
                     g.point2 = g.point1;
                     g.point1 = dsadadwada;
                     g.wasTouched = true;
+                    g.isReversed = true;
                     h.wireParts[h.branchConnectionsToPoints[point][i]] = g;
                     a.CurrentsID.Add(h.branchConnectionsToPoints[point][i]);
                     newPoints.Add(new Tuple<int,int>(g.point2,pathID));
+
                 }
                 else if (g.point2 == point && g.wasTouched)
                 {
@@ -432,7 +490,7 @@ namespace Calculations
                 if(h.branchConnectionsToPoints[point][i] == direction) continue;
 
                 WireParts wire = h.wireParts[h.branchConnectionsToPoints[point][i]];
-                
+                if (wire.CapacitorBlocking) continue;
                 int exitPoint = 0, doReverse = 0;
                 if (wire.point1 == point)  exitPoint = wire.point2;
                 else if (wire.point2 == point ) 

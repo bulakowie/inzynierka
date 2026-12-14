@@ -292,6 +292,7 @@ menuWasActive = menu.Active;
                         {
                             string s = CalculateMain.CalculateMainHub(0);
                             textManager.writeSolution(s);
+                            
                             actionHappened = 0;
                         }
                     }

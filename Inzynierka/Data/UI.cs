@@ -28,14 +28,16 @@ namespace ElectricData
             listaElementow.Add(new ButtonCreateElement(0,new List<int>{73,74,75,76}));
             listaElementow.Add(new ButtonCreateElement(1,new List<int>{77,78,79,60,61,62,63,64,65}));
             listaElementow.Add(new ButtonCreateElement(2,new List<int>{81,82,83,84,85,86,87,88,89,70,71,72}));
-            listaElementow.Add(new ButtonCreateElement(3,new List<int>{95}));
-            listaElementow.Add(new ButtonCreateElement(4,new List<int>{99}));
-            listaElementow.Add(new ButtonCreateElement(5,new List<int>{91}));
-            listaElementow.Add(new ButtonCreateElement(6,new List<int>{55}));
+            listaElementow.Add(new ButtonCreateElement(3,new List<int>{93}));
+            listaElementow.Add(new ButtonCreateElement(4,new List<int>{91}));
+            listaElementow.Add(new ButtonCreateElement(5,new List<int>{80}));
+            listaElementow.Add(new ButtonCreateElement(6,new List<int>{95}));
+            listaElementow.Add(new ButtonCreateElement(7,new List<int>{95}));
+            listaElementow.Add(new ButtonCreateElement(8,new List<int>{95} ));
+            listaElementow.Add(new ButtonCreateElement(9,new List<int>{45} ));
+            listaElementow.Add(new ButtonCreateElement(10,new List<int>{46} ));
+            listaElementow.Add(new ButtonCreateElement(11,new List<int>{47} ));
 
-            listaElementow.Add(new ButtonCreateElement(7,new List<int>{45} ));
-            listaElementow.Add(new ButtonCreateElement(8,new List<int>{46} ));
-            listaElementow.Add(new ButtonCreateElement(9,new List<int>{47} ));
 
 
 
@@ -50,7 +52,7 @@ namespace ElectricData
             float proportion = screenWidthGlobal / screenHeightGlobal;
             float x_coords;
             float y_coords;
-            float box_size = 0.2f;
+            float box_size = 0.1f;
             float textureId;
             float textureX = 0f, textureY = 0.9f;
 
@@ -87,7 +89,7 @@ namespace ElectricData
             if (mouseY < top * screenHeightGlobal && mouseY > bottom * screenHeightGlobal)
             {
                 //Console.WriteLine(mouseY);
-                float g =  mouseX / (0.1f* screenWidthGlobal);
+                float g =  mouseX / (0.05f* screenWidthGlobal);
                 int lmoda = (int)(g);
                 tick(lmoda);
                 return lmoda;
