@@ -74,30 +74,19 @@ namespace Calculations
             if (n1.Contains(wireConnections[node2][i] % 1000)) ret.Add(wireConnections[node2][i] % 1000);
             return ret;
         }
-        public int AddConnectionSwallow(int j, int k)
-        {
-            if (getDaddy(k)!=k && getDaddy(k) % 1000 != j % 1000 ) //jesli nie jest dominujący, przenieś mnie do dominującego ALE
-            {
-                return AddConnectionSwallow(j, getDaddy(k));
-            }
-            else if (getDaddy(k)!=k && getDaddy(k) % 1000 == j % 1000 && getDaddy(k) != j )
-            {
-                int g = getDaddy(k);
-                for (int i =0; i<wireConnections[g].Count(); i++)
-                if (!isNodeAlreadyIn(j,wireConnections[g][i])) wireConnections[j].Add(wireConnections[g][i]);
-                wireConnections[g] =new List<int>();
-                wireConnections[g].Add(j);
-                return g;
-            }
-            else
-            {
-                for (int i =0; i<wireConnections[k].Count(); i++)
-                if (!isNodeAlreadyIn(j,wireConnections[k][i])) wireConnections[j].Add(wireConnections[k][i]);
-                wireConnections[k] =new List<int>();
-                wireConnections[k].Add(j);
-                return k;
-            }
-        }
+       public int AddConnectionSwallow(int j, int k)
+{
+    if (!wireConnections.ContainsKey(j)) wireConnections[j] = new List<int> { j };
+    if (!wireConnections.ContainsKey(k)) wireConnections[k] = new List<int> { k };
+    int a = getDaddy(j), b = getDaddy(k);
+    if (a == b) return b;
+    foreach (int t in wireConnections[b].ToList())
+    {
+        if (!wireConnections[a].Contains(t)) wireConnections[a].Add(t);
+        wireConnections[t] = new List<int> { a };
+    }
+    return b;
+}
         public bool isNodeAlreadyIn(int j, int k)
         {
             if(!wireConnections.ContainsKey(j)) return false;
@@ -201,40 +190,47 @@ namespace Calculations
             }
 
         }
-        public void RemoveKilledNodes(int k)
-        {
-            foreach (var key in wireConnections.Keys.ToList())
+        public void Normalize(int objects)
 {
-    var list = wireConnections[key];
-    if (list.Count == 1 && list[0] != key && list[0] % 1000 == k)
+    var uf = new Dictionary<int, int>();
+    int Find(int t)
     {
-        int dead = list[0];
-        int newParent = getDaddy(dead);          // 1002 -> 1000
-        if (newParent % 1000 != k)               // nowy rodzic nie może być z usuwanego elementu
-            list[0] = newParent;
+        if (!uf.ContainsKey(t)) uf[t] = t;
+        while (uf[t] != t) t = uf[t] = uf[uf[t]];
+        return t;
     }
+    for (int i = 0; i < objects; i++) { Find(1000 + i); Find(2000 + i); }
+    foreach (var item in wireConnections)
+        foreach (int t in item.Value)
+            uf[Find(t)] = Find(item.Key);
+
+    var groups = uf.Keys.ToList().GroupBy(Find).Select(g => g.ToList()).ToList();
+    wireConnections.Clear();
+    foreach (var g in groups)
+    {
+        wireConnections[g[0]] = g;                 // rodzic: on sam + dzieci
+        foreach (int t in g.Skip(1)) wireConnections[t] = new List<int> { g[0] };
+    }
+    Nodes = groups.Where(g => g.Count >= 2).Select(g => g[0]).ToList();
 }
-            foreach (var item in wireConnections)
-            {
-                if (item.Value.Count == 0)
-                {
-                    wireConnections.Remove(item.Key);
-                }
-            } 
-            foreach (var item in wireConnections)
-            {
-                for(int i=item.Value.Count() -1; i>=0; i--) 
-                if (item.Value[i] % 1000 == k)
-                    {
-                        item.Value.RemoveAt(i);
-                        if (item.Value.Count == 0)
-                        item.Value.Add(item.Key);
-                    }
-                
-                
-            }  
-             
+        public void RemoveKilledNodes(int k)
+{
+    foreach (int t in new[] { 1000 + k, 2000 + k })
+    {
+        if (!wireConnections.ContainsKey(t)) continue;
+        int root = getDaddy(t);
+        List<int> list = wireConnections[root];
+        list.RemoveAll(x => x == t);
+        wireConnections.Remove(t);
+        if (root == t && list.Count > 0) // usunięto rodzica, wybieramy nowego
+        {
+            wireConnections[list[0]] = list;
+            foreach (int x in list.Skip(1)) wireConnections[x] = new List<int> { list[0] };
         }
+    }
+    Nodes = wireConnections.Where(p => p.Value.Count >= 2 && p.Value[0] == p.Key)
+                           .Select(p => p.Key).ToList();
+}
         public int RetObjectsCount ()
         {
             return objectsCount;

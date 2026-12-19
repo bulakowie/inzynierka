@@ -42,29 +42,20 @@ public  class PrepareEquations()
     for (int i = 0; i < h.EyesCurrentsEquations.Count; i++)
     {
         EyesEquations n = h.EyesCurrentsEquations[i];
+        int kill = 0;
+        for (int q=0; q<n.VoltagesID.Count; q++)
+            {
+                int help2 = n.VoltagesID[q];
+                if (n.VoltagesID[q] < 0) help2 = REVERSE(n.VoltagesID[q]);
+                if (h.wireParts[help2].CapacitorBlocking) kill =1;
+            }
+        int help = n.startVoltageID;
+        if (n.startVoltageID < 0) help = REVERSE(n.startVoltageID);
+        if (h.wireParts[help].CapacitorBlocking) kill = 1;
+        if (kill == 1)
+        continue;
         EyeToEquationTransform(n, h);
 
-       /* int startWire = n.startVoltageID;
-        for (int j = 0; j < n.VoltagesID.Count; j++)
-        {
-            EyesEquations g = n;
-
-            g.VoltagesID = new List<int>(n.VoltagesID);
-
-            int movedCurrent = g.VoltagesID[j];
-            g.startVoltageID = movedCurrent;
-            g.VoltagesID[j] = REVERSE(startWire);
-
-            if (g.startVoltageID < 0)
-            {
-                g.startVoltageID = REVERSE(g.startVoltageID);
-
-                for (int k = 0; k < g.VoltagesID.Count; k++)
-                    g.VoltagesID[k] = REVERSE(g.VoltagesID[k]);
-            }
-
-            EyeToEquationTransform(g, h);
-        } */
     }
 }
         
@@ -72,6 +63,7 @@ public  class PrepareEquations()
         {
             for (int i=0; i<h.wireParts.Count; i++)
             {
+                if (h.wireParts[i].CapacitorBlocking) continue;
                 WireParts n = h.wireParts[i];
                 if (n.collectiveResistance >0)
                 {
@@ -120,7 +112,8 @@ public  class PrepareEquations()
                 l.values.Add(a);
                 a = "";
             }
-            a = "+I" + n.startCurrentID;
+            if (n.startCurrentID < 0) a = "+I" + REVERSE(n.startCurrentID);
+            else a = "+I" + n.startCurrentID;
             if (!Encyclopedia.ContainsKey(a)) Encyclopedia[a] = new List<Equation>();
             Encyclopedia[a].Add(l);
             return;
@@ -157,7 +150,11 @@ public  class PrepareEquations()
                     ActualValues[s] = n.collectiveResistance;
                     isKnown[s]= true; 
                 }
-                else isKnown[s]= false;
+                else 
+                {
+                    isKnown[s]= true;
+                    ActualValues[s] =0;
+                }
                 s = "+V" + i;
                 if (n.collectiveVoltage > 0)
                 {
@@ -180,9 +177,9 @@ public  class PrepareEquations()
                 s = "+I" + i;
                 if (n.collectiveCurrent >0)
                 {
-                     ActualValues[s] = n.collectiveCurrent;
-                    isKnown[s]= true; 
-                }
+                    ActualValues[s] = n.collectiveCurrent;
+                    isKnown[s] = true;
+}
                 else isKnown[s]= false;
             } 
         }
@@ -191,11 +188,24 @@ public  class PrepareEquations()
         {
             for (int i=0; i<h.NodesCurrentsEquations.Count; i++)
             {
+
                 NodeEquations n = h.NodesCurrentsEquations[i];
-                NodeToEquationTransform(n, h);
+                if (h.wireParts[n.startCurrentID].CapacitorBlocking)
+                {
+                   n.CurrentsID.RemoveAll(id => h.wireParts[id < 0 ? REVERSE(id) : id].CapacitorBlocking);
+                    if (n.CurrentsID.Count() < 2) continue;
+                    n.startCurrentID = REVERSE(n.CurrentsID[0]);
+                    n.CurrentsID.RemoveAt(0);
+                    if (n.startCurrentID < 0)   // NOWE: minus po lewej, więc odwracamy prawą stronę
+    for (int k = 0; k < n.CurrentsID.Count; k++)
+        n.CurrentsID[k] = REVERSE(n.CurrentsID[k]);
+                    NodeToEquationTransform(n, h);
+                    continue;
+                }
                 for (int j=0; j<h.NodesCurrentsEquations[i].CurrentsID.Count(); j++)
                 {
                     NodeEquations g = h.NodesCurrentsEquations[i];
+                    g.CurrentsID.RemoveAll(id => h.wireParts[id < 0 ? REVERSE(id) : id].CapacitorBlocking);
                     g.CurrentsID = new List<int>(g.CurrentsID);
                     int startWire = g.startCurrentID;
                     int lol =g.CurrentsID[j];

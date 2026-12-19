@@ -27,48 +27,39 @@ namespace Calculations
             string s ="";
 void RemoveWireLikeElement(int x)
 {
-    int d1 = h.getDaddy(x + 1000);
-    int d2 = h.getDaddy(x + 2000);
-
-    if (d1 != d2)
-    {
-        // ocalały węzeł nie może należeć do usuwanego elementu
-        int keep, swallow;
-        if (d1 % 1000 != x)      { keep = d1; swallow = d2; }
-        else if (d2 % 1000 != x) { keep = d2; swallow = d1; }
-        else                     { keep = -1; swallow = -1; } 
-
-        if (keep != -1)
-        {
-            h.AddConnectionSwallow(keep, swallow);   
-            h.Nodes.RemoveAll(n => n == swallow);    
-            h.RemoveElement(keep, x);               
-
-            if (h.wireConnections[keep].Count >= 2 && !h.Nodes.Contains(keep))
-                h.Nodes.Add(keep);
-        }
-        else
-        {
-            h.RemoveElement(d1, x);
-            h.RemoveElement(d2, x);
-        }
-    }
-    else
-    {
-        h.RemoveElement(d1, x);
-    }
-
-    h.RemoveKilledNodes(x);
+    h.AddConnectionSwallow(1000 + x, 2000 + x);
+h.RemoveKilledNodes(x);
 }
-        public string CalculateEqResistance(Hierophant h2) //Zadaniem tego kodu jest znalezienie rezystancji zastepczej obwodu lub skrocenie rezystorów ze sobą. Tylko tyle, nie rozwiązujemy tutaj nic
+        public string CalculateEqResistance(Hierophant h2, List<Tuple<int,bool>> problems , int problem_number) //Zadaniem tego kodu jest znalezienie rezystancji zastepczej obwodu lub skrocenie rezystorów ze sobą. Tylko tyle, nie rozwiązujemy tutaj nic
         {
+            
             double r = 0;
             this.h = h2;
+            h.Normalize(h.RetObjectsCount()); 
             resistorList = new List<double>();
             List<int> resistorDeleteList = new List<int>();
+            Dictionary<int,bool> HASHproblems = new Dictionary<int,bool>();
+            if (problem_number >= 0) for (int i=0; i<problems.Count; i++) if (problems[i].Item1 != problem_number) HASHproblems[problems[i].Item1] = problems[i].Item2;
             for (int i =0; i<h.RetObjectsCount(); i++)
             {
-                if (h.objectsDictionary[i].objectName == "Resistor")
+                if (problem_number >= 0 && problem_number!= i && HASHproblems.ContainsKey(i) && HASHproblems[i] == true )
+                {
+                    int objectId = i;
+                    h.RemoveKilledNodes(objectId);
+                    List<int> pi = h.KillWirePart(objectId);
+                    for (int z=0; z<pi.Count; z++)
+                    {
+                        resistorDeleteList.AddRange(pi);
+                    }
+                    resistorList.Add(-1);
+                
+                }
+                else if (problem_number >= 0 && problem_number!= i && HASHproblems.ContainsKey(i) && HASHproblems[i] == false )
+                {
+                    resistorList.Add(-1); 
+                    RemoveWireLikeElement(i);
+                }
+                else if (h.objectsDictionary[i].objectName == "Resistor")
                 {
                     resistorList.Add(h.getValue(i,objectValues.Resistance));
                 }
@@ -82,22 +73,29 @@ void RemoveWireLikeElement(int x)
                     int objectId = i;
                     int side1 = objectId + 1000;
                     int side2 = objectId + 2000;
-                    h.RemoveElement(side1, h.getDaddy(side1));
-                    h.RemoveElement(side2, h.getDaddy(side2));
                     h.RemoveKilledNodes(objectId);
-                    if (!h.doesLoopMakeSense()) return "Prad nie plynie, obwod przerwany";
                     List<int> pi = h.KillWirePart(objectId);
                     for (int z=0; z<pi.Count; z++)
                     {
                         resistorDeleteList.AddRange(pi);
                     }
-                    resistorList.Add(-0.009);
+                    resistorList.Add(-1);
                 
                 }
                 else  resistorList.Add(-0.33);
             }
-            for (int i=0; i<resistorDeleteList.Count; i++) resistorList[resistorDeleteList[i]] = -1;
             s += "Poczatek programu! Obliczamy rezystancje zastepcza!\n";
+            bool hadSource = resistorList.Contains(-0.33);
+verifyEmptyLines();
+if (hadSource && !resistorList.Contains(-0.33)) return "Prad nie plynie, obwod przerwany";
+
+for (int x = 0; x < resistorList.Count; x++)
+{
+    string n = h.objectsDictionary[x].objectName;
+    if (resistorList[x] == -0.33 && n != "Coil" && n != "Capacitor"
+        && h.getDaddy(1000 + x) == h.getDaddy(2000 + x))
+    { h.CollectiveResistance = 0; return "Zwarcie"; }
+}
             while (true)
             {
                 int i =0;
@@ -251,70 +249,31 @@ void RemoveWireLikeElement(int x)
         } 
     
         public bool verifyEmptyLines()
-        {
-    bool changed = false;
-    for (int i = 0; i < h.Nodes.Count(); i++)
+{
+    bool changed = false, again = true;
+    while (again)
     {
-        int l = h.Nodes[i];
-        var connections = h.wireConnections[l];
-
-        // Sprawdzamy pary połączeń 1000 + x oraz 2000 + x
-        for (int j = connections.Count - 1; j >= 0; j--)
+        again = false;
+        for (int x = 0; x < resistorList.Count; x++)
         {
-            int connection = connections[j];
+            int t1 = 1000 + x, t2 = 2000 + x;
+            if (!h.wireConnections.ContainsKey(t1) && !h.wireConnections.ContainsKey(t2)) continue;
 
-            if (connection < 1000 || connection >= 3000)
-                continue;
+            int a = h.getDaddy(t1), b = h.getDaddy(t2);
+            bool hanging = !h.wireConnections.ContainsKey(a) || h.wireConnections[a].Count == 1
+                        || !h.wireConnections.ContainsKey(b) || h.wireConnections[b].Count == 1;
+            bool shorted = a == b && resistorList[x] != -0.33;
+            if (!hanging && !shorted) continue;
 
-            int x = connection % 1000;
-
-            int first = 1000 + x;
-            int second = 2000 + x;
-
-            if (connections.Count <= 2 && connections.Contains(first) &&
-                connections.Contains(second))
-            {
-                // Usuwamy oba połączenia
-                connections.Remove(first);
-                connections.Remove(second);
-
-                // Dezaktywujemy rezystor
-                resistorList[x] = -1;
-
-                s += "Usuwamy rezystor " + x
-                    + ", ponieważ znaleziono połączenia "
-                    + first + " i " + second + ".\n";
-
-                changed = true;
-
-                // Lista uległa zmianie, więc zaczynamy od nowa
-                j = connections.Count;
-            }
-        }
-
-        // Dotychczasowa logika wykrywania pustego połączenia
-        for (int j = 0; j < connections.Count; j++)
-        {
-            int connection = connections[j];
-
-            if (connections.Count <= 2 &&connection % 1000 == l % 1000 &&
-                connection != l)
-            {
-                int obj = l % 1000;
-
-                resistorList[obj] = -1;
-
-                s += "Usuwamy rezystor " + obj
-                    + ", ponieważ istnieje puste połączenie.\n";
-
-                changed = true;
-                break;
-            }
+            if (hanging) h.KillWirePart(x);
+            h.RemoveKilledNodes(x);
+            resistorList[x] = -1;
+            s += "Usuwamy element " + x + "\n";
+            changed = again = true;
         }
     }
-
     return changed;
-            }
+}
          
         public bool CellsInfo ()
         {
@@ -342,7 +301,7 @@ void RemoveWireLikeElement(int x)
             int mainWire = -1;
             for (int i=0; i<h.wireParts.Count; i++) 
             {
-                if (h.wireParts[i].collectiveVoltage > 0 || h.wireParts[i].collectiveCurrent > 0) mainWire = i;
+                if ((h.wireParts[i].collectiveVoltage > 0 || h.wireParts[i].collectiveCurrent > 0) && !h.wireParts[i].CapacitorBlocking) mainWire = i;
                 TotalVoltage += h.wireParts[i].collectiveVoltage;
                 mainWireCurrent +=   h.wireParts[i].collectiveCurrent;
             }
@@ -351,7 +310,7 @@ void RemoveWireLikeElement(int x)
 
             if (mainWireCurrent == 0 && h.CollectiveResistance > 0) l.collectiveCurrent = TotalVoltage / h.CollectiveResistance;
             //obliczenie current dla obwodu glownego, potem mozna isc dalej
-            else if (l.collectiveVoltage == 0 && h.CollectiveResistance > 0)  l.collectiveVoltage = l.collectiveCurrent * h.CollectiveResistance;
+           // else if (l.collectiveVoltage == 0 && h.CollectiveResistance > 0)  l.collectiveVoltage = l.collectiveCurrent * h.CollectiveResistance;
             h.wireParts[mainWire] = l;
             s+="Napiecie na calym obwodzie=" + l.collectiveCurrent.ToString() + "\n";
             HashSet<int> bleh = new HashSet<int>();
@@ -359,7 +318,6 @@ void RemoveWireLikeElement(int x)
             ProceedNodesCalculations(h,h.wireParts[mainWire].point2, bleh, mainWire);
             //Przygotowanie wzorow na wezly
             ProceedEyesCalculations(h,h.wireParts[mainWire].point2, bleh2, new List<int>(), mainWire, h.wireParts[mainWire].point2, mainWire,0 );
-            if (h.EyesCurrentsEquations.Count == 1) h.EyesCurrentsEquations = new List<EyesEquations>();
         }
 
         void ProceedNodesCalculations(Hierophant h, int point, HashSet<int> ha, int direction)                                                                          
@@ -381,7 +339,6 @@ void RemoveWireLikeElement(int x)
                 } 
                 var g = h.wireParts[h.branchConnectionsToPoints[point][i]];
                 int pathID =h.branchConnectionsToPoints[point][i];
-                if (g.CapacitorBlocking) return;
                 //przypadki:
                 //Zle ustawiony przez domyslne tworzenie: obroc i przypisz
                 //Zle ustawiony JUŻ PRZEZ ZMIANE: Dodaj jako ujemnego lorda

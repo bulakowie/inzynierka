@@ -68,6 +68,7 @@ namespace Calculations
         public Dictionary<string, double> ActualValues = new Dictionary<string, double>();
 
         public Dictionary<string, bool> isKnown = new Dictionary<string, bool>();
+        public HashSet<int> illegalOhm = new HashSet<int>();
         int REVERSE(int a)
         {
             return -a - 1;
@@ -197,7 +198,12 @@ namespace Calculations
             {
                 g = "V";
                 g = "+" + "V" + constVcount.ToString();
-                if (!Encyclopedia.ContainsKey(g)) break;
+                if (constVcount == 100) break;
+                if (!Encyclopedia.ContainsKey(g))
+                {
+                    constVcount++;
+                    continue;
+                }
                 else
                 {
                     foreach (Equation z in Encyclopedia[g])
@@ -220,12 +226,17 @@ namespace Calculations
                             //mozemy znac V, wtedy podstawiamy po prostu liuczbe
                             //mozemy znac R, wtedy podstawiamy pod R liczbe i zostaje 12 I3 narzyklad
                             //mozemy znac I, to wtedy na tej samej zasadzie
-                            //po prostu teraz zamiast +V4 = +R4*+4I 
+                            //po prostu teraz zamiast +V4 = + *+4I 
                             //robimy pary : liczba + klucz
                             string r_string = "+R" + nm;
                             string i_string = "+I" + nm;
                             string e_string = "+E" + nm;
-                            if (isKnown[v_string])
+                            if (!isKnown[v_string] && illegalOhm.Contains(int.Parse(nm)))
+                            {
+                                currentRelations.values.Add(new Tuple<double, string>(-1, v_string));
+                                currentRelations.containedKeys.Add(v_string);
+                            }
+                            else if (isKnown[v_string])
                             {
                                 double value = ActualValues[v_string];
 
@@ -284,7 +295,12 @@ namespace Calculations
                                 e_string = "+E" + nm;
 
                                 // *** WARTOSCI KOLEJNE ***
-                                if (isKnown[v_string])
+                                if (!isKnown[v_string] && illegalOhm.Contains(int.Parse(nm)))
+                                {
+                                    currentRelations.values.Add(new Tuple<double, string>(isReverse ? -1 : 1, v_string));
+                                    currentRelations.containedKeys.Add(v_string);
+                                }
+                                else if (isKnown[v_string])
                                 {
                                     double value = ActualValues[v_string];
                                     if (isReverse) value *= -1;
@@ -366,7 +382,12 @@ namespace Calculations
             {
                 g = "I";
                 g = "+" + "I" + constIcount.ToString();
-                if (!Encyclopedia.ContainsKey(g)) break;
+                if (constIcount == 100) break;
+                if (!Encyclopedia.ContainsKey(g))
+                {
+                    constIcount++;
+                    continue;
+                }
                 else
                 {
                     foreach (Equation z in Encyclopedia[g])
@@ -422,6 +443,7 @@ namespace Calculations
 
         public void Loop(Hierophant h)
         {
+                        detectIllegalOhm();
             useOhmToEyes();
             addCurrentRelations();
             Console.WriteLine(" ");
@@ -430,13 +452,70 @@ namespace Calculations
 
             removeDependentRelations();
             getMaxContainedKeys();
+            getKnownThrown();
             if (currentRelations1.Count > 0) attemtToSolve();
             else solveRightAway();
         }
-        public bool solveRightAway()
+        public void detectIllegalOhm()
+        {
+            for (int j = 0; j < 100; j++)
+            {
+                string r = "+R" + j;
+                string i = "+I" + j;
+                string v = "+V" + j;
+                if (!isKnown.ContainsKey(r)) continue;
+                if (isKnown[r] && ActualValues[r] == 0) illegalOhm.Add(j);
+                if (isKnown[r] && isKnown[i]) illegalOhm.Add(j);
+            }
+        }
+        public void getKnownThrown()
         {
 
-            return true;
+            foreach (var item in isKnown)
+            {
+                if ((item.Key[1] == 'I' || item.Key[1] == 'V') && item.Value == true)
+                {
+                    SolvingProblemElement newElement = new SolvingProblemElement();
+                    newElement.wzory = new List<Step>();
+                    newElement.containedKeys = new HashSet<string>();
+                    newElement.containedKeys.Add(item.Key);
+                    newElement.mainValue = item.Key;
+                    newElement.values = new List<Tuple<double, string>>();
+                    newElement.values.Add(new Tuple<double, string>(ActualValues[item.Key], "1"));
+                    Step step = new Step("Podstawienie znanej wartosci", null, null, newElement.values);
+                    newElement.wzory.Add(step);
+                    if (!globalXEqualsDictionary.ContainsKey(newElement.mainValue))
+                        globalXEqualsDictionary[newElement.mainValue] = new List<SolvingProblemElement>();
+
+                    globalXEqualsDictionary[newElement.mainValue].Add(newElement);
+
+                }
+            }
+        }
+        public bool solveRightAway()
+        {
+            Propagate();
+            return howManyStillNotKnown() <= 1;
+        }
+        public bool Propagate()
+        {
+            bool anything = false;
+            bool progress = true;
+            while (progress)
+            {
+                progress = false;
+
+                foreach (var rel in globalSolvingList)
+                    if (canCaluclate2(new(rel.mainValue, rel.values))) progress = true;
+
+                foreach (var rel in currentRelations1)
+                    if (canCaluclate2(new("0", rel.values))) progress = true;
+
+                if (OhmRightCalculations()) progress = true;
+
+                anything |= progress;
+            }
+            return anything;
         }
         public bool attemtToSolve()
         {
@@ -461,16 +540,35 @@ namespace Calculations
 
                 PrintRelations(globalSolvingList);
                 if (CheckIfSolvable() != -1) break;
+                maxContainedKeys++;
             }
 
             return false;
         }
 
+        int stalaWArtoscNiepoprawnychRozwiazan = 999999;
         public int CheckIfSolvable()
         {
+            if (Propagate())
+            {
+                if (howManyStillNotKnown() <= 1)
+                {
+                    var done = new SolvingProblemElement
+                    {
+                        mainValue = "0",
+                        values = new(),
+                        wzory = new(),
+                        containedKeys = new()
+                    };
+                    writingSolutionToFile.writeCurrentSolution(done);
+                    return 0;
+                }
+                getKnownThrown();
+            }
+
             for (int i = 0; i < globalSolvingList.Count; i++)
             {
-                if (globalSolvingList[i].containedKeys.Count == 1)
+                if (globalSolvingList[i].containedKeys.Count == 1 && !isKnown[globalSolvingList[i].containedKeys.First()])
                 {
                     SolvingProblemElement element = globalSolvingList[i];
                     Console.WriteLine($"Main value: {element.mainValue}");
@@ -487,27 +585,28 @@ namespace Calculations
 
                     ALGEBRAsolveEquation(element);
                     int progress = 1;
-                    while (progress > 0)
+                    Propagate();
+                    if (howManyStillNotKnown() < stalaWArtoscNiepoprawnychRozwiazan && howManyStillNotKnown() > 1)
                     {
-                        progress = 0;
-                        foreach (var item2 in globalSolvingList)
-                        {
-                            KeyValuePair<string, List<Tuple<double, string>>> send = new KeyValuePair<string, List<Tuple<double, string>>>(item2.mainValue, item2.values);
-                            if (canCaluclate2(send))
-                            {
-                                progress++;
-                            }
-
-                        }
-                        if (OhmRightCalculations()) progress++;
+                        getKnownThrown();
+                        stalaWArtoscNiepoprawnychRozwiazan = howManyStillNotKnown();
+                        return -1;
                     }
-                    writingSolutionToFile.writeCurrentSolution(element);
-                    return i;
+                    else
+                    {
+                        writingSolutionToFile.writeCurrentSolution(element);
+                        return i;
+                    }
+
                 }
-
-
             }
             return -1;
+        }
+        public int howManyStillNotKnown()
+        {
+            int ant = 0;
+            foreach (var element in isKnown) if (!element.Value) ant++;
+            return ant;
         }
         public bool OhmRightCalculations()
         {
@@ -523,17 +622,22 @@ namespace Calculations
                 double _v = -777.77, _i = -777.77, _r = -777.77;
                 v = "V";
                 v = "+" + "V" + constVcount.ToString();
-                i = "+" + "R" + constVcount.ToString();
-                r = "+" + "I" + constVcount.ToString();
+                i = "+" + "I" + constVcount.ToString();
+                r = "+" + "R" + constVcount.ToString();
                 constVcount++;
-                if (!Encyclopedia.ContainsKey(v)) break;
+                if (constVcount == 100) break;
+                if (!Encyclopedia.ContainsKey(v))
+                {
+                    continue;
+                }
                 else
                 {
+                    if (illegalOhm.Contains(constVcount - 1)) continue;
                     if (isKnown[v]) _v = ActualValues[v];
                     else problem++;
                     if (isKnown[i]) _i = ActualValues[i];
                     else problem++;
-                    if (isKnown[r]) _r = ActualValues[r];
+                    if (isKnown[r] && ActualValues[r] != 0) _r = ActualValues[r];
                     else problem++;
                     if (problem != 1) continue;
 
@@ -749,8 +853,6 @@ namespace Calculations
             SolvingProblemElement newElement = new SolvingProblemElement();
             newElement.wzory = new List<Step>();
             if (a is SolvingProblemElement test2) newElement.wzory.AddRange(test2.wzory);
-
-
 
             newElement.containedKeys = a.containedKeys;
             newElement.values = new List<Tuple<double, string>>();
