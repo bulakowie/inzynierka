@@ -1,1 +1,11 @@
-/inzynierka.sln
+# .NET build outputs
+**/bin/
+**/obj/
+
+# Visual Studio
+.vs/
+*.user
+*.suo
+
+# Generated files
+*.cache
